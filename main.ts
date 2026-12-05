@@ -64,4 +64,21 @@ if (width < 256 || height < 256) {
 
 mkdirSync(outDir, { recursive: true });
 copyFileSync(src, out);
+
+// Verify what was actually written: re-read the output, confirm it is
+// the same whole JPEG (same bytes, same dimensions, EOI marker present).
+// A silent short write must fail loudly here, not at the sealed gate.
+const written = readFileSync(out);
+if (!written.equals(buf)) {
+  throw new Error("output differs from entry.jpg after copy");
+}
+const outDims = jpegDimensions(written);
+if (outDims.width !== width || outDims.height !== height) {
+  throw new Error(
+    `output dimensions ${outDims.width}x${outDims.height} != source ${width}x${height}`,
+  );
+}
+if (written[written.length - 2] !== 0xff || written[written.length - 1] !== 0xd9) {
+  throw new Error("output JPEG is missing its EOI marker — truncated file");
+}
 console.log(`wrote ${out} (${width}x${height}, ${size} bytes)`);
